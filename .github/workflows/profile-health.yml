@@ -1,0 +1,84 @@
+name: Profile Health
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profile-health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  profile-health:
+    name: profile-health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required org files and public copy hygiene
+        run: |
+          node -e "
+            const fs = require('fs');
+            const required = [
+              'profile/README.md',
+              'SECURITY.md',
+              'CONTRIBUTING.md',
+              'CODE_OF_CONDUCT.md',
+              '.github/ISSUE_TEMPLATE/config.yml',
+            ];
+            for (const f of required) {
+              if (!fs.existsSync(f) || fs.statSync(f).size < 20) {
+                console.error('Missing or empty required file:', f);
+                process.exit(1);
+              }
+            }
+            const mdFiles = ['profile/README.md', 'SECURITY.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md'];
+            const banned = [
+              /fill\s+job\s+applications/i,
+              /daily\s+form[- ]?fill/i,
+              /guided\s+form[- ]?fill/i,
+              /1-click\s+auto[- ]?apply/i,
+              /autonomous\s+career\s+copilot/i,
+              /skip\s+the\s+forms/i,
+            ];
+            for (const f of mdFiles) {
+              const text = fs.readFileSync(f, 'utf8');
+              for (const re of banned) {
+                if (re.test(text)) {
+                  console.error('Public compliance violation in', f, re);
+                  process.exit(1);
+                }
+              }
+            }
+            console.log('All required org files and public copy checks passed.');
+          "
+
+      - name: Verify public CareerOS endpoints return HTTP 200
+        run: |
+          set -euo pipefail
+          for url in \
+            "https://getcareeros.work" \
+            "https://getcareeros.work/pricing" \
+            "https://getcareeros.work/faq" \
+            "https://getcareeros.work/compare" \
+            "https://getcareeros.work/trust" \
+            "https://getcareeros.work/support" \
+            "https://getcareeros.work/.well-known/security.txt"
+          do
+            code=$(curl -sS -L -o /dev/null -w "%{http_code}" --max-time 15 -A "CareerOS-ProfileHealth/1.0" "$url")
+            echo "$code $url"
+            if [ "$code" != "200" ]; then
+              echo "Unexpected HTTP status $code for $url"
+              exit 1
+            fi
+          done
