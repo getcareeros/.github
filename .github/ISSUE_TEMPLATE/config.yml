@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: CareerOS Product Support & Billing
+    url: https://getcareeros.work/support
+    about: Submit bugs, feature ideas, or billing questions through CareerOS Support.
+  - name: Trust & Security Overview
+    url: https://getcareeros.work/trust
+    about: Review encryption, privacy protections, and subprocessor disclosures.
+  - name: Security Vulnerability Report
+    url: mailto:security@getcareeros.work
+    about: Privately report security vulnerabilities (never open a public issue).
